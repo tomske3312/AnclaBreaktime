@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src file: data: https://fonts.gstatic.com; img-src 'self' file: data:; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Ancla</title>
+  <style>
+    /* ============================================================
+       Widget minimalista — vive en la segunda pantalla.
+       Dos estados: reposo (orbe casi quieto) y activo (guía 4-4-6).
+       La respiración va en CSS, no en canvas: esta ventana está
+       abierta todo el día y un rAF a 60fps no se justifica.
+       ============================================================ */
+
+    :root {
+      --jade: #9fd8cb;
+      --jade-rgb: 159, 216, 203;
+      --niebla: #c6d2cf;
+      --ceniza: #5c6b6e;
+
+      /* Duración del ciclo: la fija el JS según la técnica elegida */
+      --ciclo: 14s;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      cursor: default;
+    }
+
+    #widget {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      -webkit-app-region: drag; /* toda la superficie arrastra */
+    }
+
+    /* ---------------------------------------------------- orbe */
+
+    #orbe-zona {
+      position: relative;
+      width: 152px;
+      height: 152px;
+      display: grid;
+      place-items: center;
+      -webkit-app-region: no-drag;
+      cursor: pointer;
+    }
+
+    #halo, #orbe {
+      position: absolute;
+      border-radius: 50%;
+      /* reposo: latido lentísimo, apenas presente */
+      animation: latir 7s infinite ease-in-out;
+    }
+
+    #halo {
+      width: 152px;
+      height: 152px;
+      background: radial-gradient(
+        circle,
+        rgba(var(--jade-rgb), 0.20) 0%,
+        rgba(var(--jade-rgb), 0.07) 45%,
+        rgba(var(--jade-rgb), 0) 70%
+      );
+    }
+
+    #orbe {
+      width: 80px;
+      height: 80px;
+      background: radial-gradient(
+        circle at 42% 38%,
+        rgba(240, 248, 246, 0.95) 0%,
+        rgba(var(--jade-rgb), 0.80) 30%,
+        rgba(var(--jade-rgb), 0.30) 68%,
+        rgba(var(--jade-rgb), 0) 100%
+      );
+      box-shadow:
+        0 0 16px rgba(var(--jade-rgb), 0.35),
+        0 0 40px rgba(var(--jade-rgb), 0.15);
+    }
+
+    @keyframes latir {
+      0%, 100% { transform: scale(0.82); opacity: 0.55; }
+      50%      { transform: scale(0.90); opacity: 0.72; }
+    }
+
+    /* activo: la guía respira de verdad.
+       Los @keyframes 'respirar' los genera widget.js a partir de las fases
+       de la técnica elegida — acá no se puede asumir ningún ritmo fijo. */
+    body.activo #halo,
+    body.activo #orbe {
+      animation: respirar var(--ciclo) infinite ease-in-out;
+    }
+
+    #orbe-zona:hover #orbe {
+      box-shadow:
+        0 0 22px rgba(var(--jade-rgb), 0.55),
+        0 0 55px rgba(var(--jade-rgb), 0.25);
+    }
+
+    /* play/stop insinuado sobre el orbe, solo al pasar el cursor */
+    #estado {
+      position: relative;
+      z-index: 1;
+      font-size: 22px;
+      color: rgba(240, 248, 246, 0.0);
+      transition: color 0.35s ease;
+      pointer-events: none;
+      text-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+    }
+
+    #orbe-zona:hover #estado { color: rgba(240, 248, 246, 0.85); }
+
+    /* ---------------------------------------------------- textos */
+
+    /* Flota sobre fondos cualquiera: el texto necesita cuerpo, contraste
+       alto y una sombra fuerte, no el gris tenue de la app grande. */
+    #cue {
+      font-size: 1rem;
+      font-weight: 500;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: rgba(214, 226, 223, 0.92);
+      opacity: 0;
+      transition: opacity 0.6s ease, color 1.2s ease, text-shadow 1.2s ease;
+      pointer-events: none;
+      text-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.95),
+        0 0 12px rgba(0, 0, 0, 0.8);
+      min-height: 1em;
+    }
+
+    body.activo #cue { opacity: 1; }
+
+    #cue.encendido {
+      color: var(--jade);
+      text-shadow: 0 0 14px rgba(var(--jade-rgb), 0.5);
+    }
+
+    /* ---------------------------------------------------- controles */
+
+    .boton {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(12, 20, 32, 0.82);
+      color: rgba(214, 226, 223, 0.9);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.35s ease, color 0.35s ease;
+      -webkit-app-region: no-drag;
+    }
+
+    #widget:hover .boton { opacity: 1; }
+    .boton:hover { color: #fff; }
+
+    #cerrar { top: 9px; right: 11px; }
+    #sonido { top: 9px; left: 11px; }
+    #sonido.apagado { color: rgba(140, 155, 158, 0.7); text-decoration: line-through; }
+
+    /* lanzar la sesión completa */
+    #anclar {
+      position: absolute;
+      bottom: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: none;
+      background: none;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      font-size: 1.12rem;
+      letter-spacing: 0.05em;
+      color: rgba(222, 233, 230, 0.95);
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 0.4s ease, text-shadow 0.4s ease;
+      text-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.95),
+        0 0 12px rgba(0, 0, 0, 0.8);
+      -webkit-app-region: no-drag;
+    }
+
+    #widget:hover #anclar { opacity: 0.85; }
+    #anclar:hover { text-shadow: 0 0 14px rgba(var(--jade-rgb), 0.6); }
+
+    /* ritmo actual: clic para cambiar de técnica */
+    #tecnica {
+      position: absolute;
+      bottom: 13px;
+      left: 12px;
+      border: none;
+      background: none;
+      padding: 2px 3px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: rgba(198, 210, 207, 0.82);
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 0.35s ease, color 0.35s ease;
+      text-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.95),
+        0 0 10px rgba(0, 0, 0, 0.8);
+      -webkit-app-region: no-drag;
+    }
+
+    #widget:hover #tecnica { opacity: 1; }
+    #tecnica:hover { color: var(--jade); }
+
+    @media (prefers-reduced-motion: reduce) {
+      #halo, #orbe, body.activo #halo, body.activo #orbe {
+        animation: none;
+        transform: scale(0.95);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="widget">
+    <button id="sonido" class="boton" title="Sonido de guía">♪</button>
+    <button id="cerrar" class="boton" title="Ocultar (sigue en la bandeja)">×</button>
+
+    <div id="orbe-zona" title="Respirar aquí (play/stop)">
+      <div id="halo"></div>
+      <div id="orbe"></div>
+      <span id="estado">▶</span>
+    </div>
+
+    <span id="cue"></span>
+
+    <button id="tecnica"></button>
+    <button id="anclar" title="Abrir la sesión completa">anclar</button>
+  </div>
+
+  <script src="armonia.js"></script>
+  <script src="widget.js"></script>
+</body>
+</html>

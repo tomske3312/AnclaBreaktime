@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+
+# Registros personales. El almacenamiento es portable, así que en desarrollo
+# esta carpeta aparece en la raíz del repo — nunca debe subirse.
+datos/
+
+# Paquetes generados: dist/Ancla/ conserva datos/ entre compilaciones.
+*.zip
+*.exe

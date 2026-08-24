@@ -1,0 +1,22 @@
+{
+  "name": "ancla",
+  "productName": "Ancla",
+  "version": "0.1.0",
+  "description": "Pausas guiadas de respiración, nota breve y movimiento.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "node scripts/build-exe.js"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  },
+  "build": {
+    "appId": "cl.ancla.app",
+    "productName": "Ancla",
+    "win": {
+      "target": "portable",
+      "icon": "assets/icon.png"
+    }
+  }
+}

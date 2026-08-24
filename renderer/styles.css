@@ -1,0 +1,1246 @@
+/* ============================================================
+   Ancla — noche profunda, un orbe que respira
+   ============================================================ */
+
+/* ------------------------------------------------ temas
+   Cada tema redefine la paleta completa. El canvas lee --fondo-* y los
+   acentos salen de --jade-rgb / --ambar-rgb (ver rgbDelTema en app.js), así
+   que el orbe y su resplandor acompañan al tema en vez de quedar pegados al
+   original.
+
+   Los cuatro son oscuros a propósito: el orbe se dibuja con mezcla aditiva,
+   que sobre un fondo claro produce manchas blancas en vez de luz. Un tema
+   claro de verdad pide rehacer el orbe, no solo cambiar los colores. */
+
+:root,
+:root[data-tema='noche'] {
+  --noche: #06090f;        /* fondo, casi negro azulado */
+  --abismo: #0c1420;       /* profundidad: paneles y campos */
+  --niebla: #c6d2cf;       /* texto principal, suave */
+  --ceniza: #5c6b6e;       /* texto utilitario */
+  --jade: #9fd8cb;
+  --jade-rgb: 159, 216, 203;
+  --ambar: #e4c79b;
+  --ambar-rgb: 228, 199, 155;
+  --fondo-alto: #05080e;
+  --fondo-medio: #070c15;
+  --fondo-bajo: #0a1322;
+}
+
+:root[data-tema='carbon'] {
+  --noche: #0b0b0d;
+  --abismo: #131316;
+  --niebla: #d4d4d7;
+  --ceniza: #74747d;
+  --jade: #b9c6cc;
+  --jade-rgb: 185, 198, 204;
+  --ambar: #d8c8b2;
+  --ambar-rgb: 216, 200, 178;
+  --fondo-alto: #0a0a0c;
+  --fondo-medio: #0e0e11;
+  --fondo-bajo: #15151a;
+}
+
+:root[data-tema='bosque'] {
+  --noche: #060d09;
+  --abismo: #0b1a11;
+  --niebla: #cad9cd;
+  --ceniza: #607367;
+  --jade: #8fd6a8;
+  --jade-rgb: 143, 214, 168;
+  --ambar: #dcd2a2;
+  --ambar-rgb: 220, 210, 162;
+  --fondo-alto: #050c08;
+  --fondo-medio: #07120c;
+  --fondo-bajo: #0a1c12;
+}
+
+:root[data-tema='brasa'] {
+  --noche: #100a07;
+  --abismo: #1d140e;
+  --niebla: #e0d2c6;
+  --ceniza: #806d5f;
+  --jade: #e0bb8f;
+  --jade-rgb: 224, 187, 143;
+  --ambar: #e8a87c;
+  --ambar-rgb: 232, 168, 124;
+  --fondo-alto: #0e0806;
+  --fondo-medio: #150d09;
+  --fondo-bajo: #201410;
+}
+
+:root {
+  --acento: var(--jade);   /* lo reescribe JS según la herramienta */
+  --acento-rgb: 159, 216, 203;
+
+  --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--noche);
+  color: var(--niebla);
+  font-family: var(--sans);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  /* Al cambiar de tema la paleta camina; el canvas hace lo suyo por su lado
+     (ver acercarFondo en app.js) para que ambos lleguen juntos. */
+  transition: background-color 0.6s ease, color 0.6s ease;
+}
+
+/* Lo mismo para las superficies que llevan color propio. */
+.panel,
+.campo,
+.mapa-animo,
+.stat-num,
+.stat-linea,
+.propuesta-titulo,
+.mapa-lectura {
+  transition: background-color 0.6s ease, color 0.6s ease, border-color 0.6s ease;
+}
+
+body.en-sesion { cursor: none; }
+
+/* Pasar al widget escondía la ventana de golpe. Se funde primero: el corte
+   seco entre modos era lo que hacía sentir que eran dos apps distintas. */
+body.saliendo {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+}
+
+#cielo {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+/* ------------------------------------------------ atmósfera */
+
+#vineta {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 46%,
+      transparent 52%,
+      rgba(2, 4, 8, 0.35) 82%,
+      rgba(1, 2, 5, 0.72) 100%);
+  z-index: 2;
+}
+
+#grano {
+  position: fixed;
+  inset: -100px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grano-vivo 0.9s steps(3) infinite;
+}
+
+@keyframes grano-vivo {
+  0%   { transform: translate(0, 0); }
+  33%  { transform: translate(-40px, 25px); }
+  66%  { transform: translate(30px, -35px); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ------------------------------------------------ barra de ventana */
+
+#barra {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 1.2rem;
+  /* Toda la barra arrastra la ventana; los botones se excluyen abajo. */
+  -webkit-app-region: drag;
+}
+
+#barra-titulo {
+  font-size: 0.6rem;
+  letter-spacing: 0.62em;
+  text-transform: uppercase;
+  color: rgba(198, 210, 207, 0.3);
+}
+
+#barra-botones {
+  display: flex;
+  -webkit-app-region: no-drag;
+}
+
+#barra-botones button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 38px;
+  border: none;
+  background: none;
+  /* Más contraste que el resto de la interfaz a propósito: son controles de
+     ventana, tienen que verse sin buscarlos. */
+  color: rgba(198, 210, 207, 0.7);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+#barra-botones button:hover {
+  background: rgba(198, 210, 207, 0.1);
+  color: #fff;
+}
+
+#btn-cerrar:hover {
+  background: rgba(190, 90, 90, 0.55);
+  color: #fff;
+}
+
+/* Las pantallas empiezan bajo la barra para no quedar tapadas por ella. */
+.pantalla { padding-top: 38px; }
+
+/* ------------------------------------------------ pantallas */
+
+.pantalla {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Ajustado a la ventana de 660 px: el 3.2rem original era para pantalla
+     completa y acá desborda. */
+  gap: 1.8rem;
+
+  /* Salir es rápido; entrar espera a que la anterior se haya ido. Con el
+     cruce de 1.8 s de antes se veían las dos pantallas encimadas más de un
+     segundo, que es lo que hacía sentir la app desordenada. */
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition:
+    opacity 0.34s ease,
+    transform 0.34s ease;
+}
+
+.pantalla.activa {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    opacity 0.5s ease 0.16s,
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.16s;
+}
+
+/* ------------------------------------------------ selector */
+
+.susurro {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+  letter-spacing: 0.05em;
+  color: var(--niebla);
+  margin: 0;
+  text-shadow: 0 0 34px rgba(var(--acento-rgb), 0.18);
+  animation: llegar 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.susurro.tenue {
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.46em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+  text-shadow: none;
+  animation-delay: 1.1s;
+}
+
+/* Centrado, no pegado abajo: el flex-end existía para dejar el menú bajo el
+   orbe cuando la ventana era de pantalla completa. En 660 px de alto eso
+   empuja el contenido fuera por arriba. */
+#selector {
+  justify-content: center;
+  gap: 1.6rem;
+}
+
+/* pasos internos del selector (ánimo → config) */
+.paso {
+  display: none;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.8rem;
+}
+
+.paso.paso-activo {
+  display: flex;
+}
+
+/* Los pasos usan display:none, así que no pueden hacer transición de salida.
+   Sí de entrada, que es la mitad que se nota: sin esto los sub-pasos saltan
+   de golpe mientras las pantallas sí funden, y la mezcla se siente rota.
+   (El `display` de cada familia vive en su propia sección más abajo.) */
+.paso.paso-activo,
+.paso-r.paso-activo,
+.paso-m.paso-activo {
+  animation: entrarPaso 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes entrarPaso {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* velo oscuro difuso detrás del texto: apaga el resplandor del orbe
+   justo bajo el menú para que las opciones queden legibles */
+.paso::before {
+  content: '';
+  position: absolute;
+  inset: -8vh -12vw;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 70% 62% at 50% 50%,
+    rgba(4, 7, 12, 0.82) 0%,
+    rgba(4, 7, 12, 0.6) 45%,
+    rgba(4, 7, 12, 0) 78%
+  );
+  pointer-events: none;
+}
+
+.enlace-tenue {
+  appearance: none;
+  background: none;
+  border: none;
+  color: var(--ceniza);
+  font-size: 0.68rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0.4rem;
+  opacity: 0.7;
+  transition: opacity 0.4s ease, color 0.4s ease;
+}
+
+.enlace-tenue:hover,
+.enlace-tenue:focus-visible {
+  opacity: 1;
+  color: var(--niebla);
+  outline: none;
+}
+
+.opciones {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.opcion {
+  appearance: none;
+  position: relative;
+  background:
+    linear-gradient(155deg,
+      rgba(198, 210, 207, 0.045),
+      rgba(198, 210, 207, 0.012) 55%,
+      rgba(var(--acento-rgb), 0.03));
+  border: 1px solid rgba(198, 210, 207, 0.13);
+  backdrop-filter: blur(10px);
+  border-radius: 999px;
+  color: var(--niebla);
+  padding: 1.6rem 2.7rem;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition:
+    border-color 0.7s ease,
+    box-shadow 0.7s ease,
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: llegar 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(0.35s + var(--i) * 0.18s);
+}
+
+/* halo interior que despierta al pasar el cursor */
+.opcion::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 70% 120% at 50% -30%,
+    rgba(var(--acento-rgb), 0.16), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  pointer-events: none;
+}
+
+.opcion:hover,
+.opcion:focus-visible {
+  border-color: rgba(var(--acento-rgb), 0.5);
+  box-shadow:
+    0 0 55px rgba(var(--acento-rgb), 0.13),
+    inset 0 0 22px rgba(var(--acento-rgb), 0.05);
+  transform: translateY(-3px);
+  outline: none;
+}
+
+.opcion:hover::after,
+.opcion:focus-visible::after { opacity: 1; }
+
+.opcion:focus-visible { border-color: rgba(var(--acento-rgb), 0.9); }
+
+.opcion-nombre {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.opcion-desc {
+  font-size: 0.64rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+}
+
+/* ------------------------------------------------ mapa de ánimo */
+
+.mapa-animo {
+  position: relative;
+  /* Atado al ALTO de la ventana, no al ancho: el alto es el eje que aprieta.
+     Con 62vw el mapa medía 320 px y empujaba el último enlace fuera de una
+     ventana de 660. */
+  width: min(20rem, 40vh, 62vw);
+  aspect-ratio: 1;
+  /* Las etiquetas de los ejes viven fuera del borde (top/bottom -1.5rem), así
+     que el mapa tiene que reservarles el espacio o se montan sobre lo que
+     venga arriba y abajo. */
+  margin: 1.6rem 0 1.9rem;
+  border: 1px solid rgba(198, 210, 207, 0.14);
+  border-radius: 22px;
+  background: linear-gradient(
+    150deg,
+    rgba(12, 20, 32, 0.62),
+    rgba(12, 20, 32, 0.34)
+  );
+  backdrop-filter: blur(10px);
+  cursor: crosshair;
+  touch-action: none;
+  animation: llegar 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Las etiquetas van por fuera del borde: dentro compiten con el punto. */
+.mapa-eje {
+  position: absolute;
+  font-size: 0.58rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.eje-arriba { top: -1.5rem; left: 50%; transform: translateX(-50%); }
+.eje-abajo { bottom: -1.5rem; left: 50%; transform: translateX(-50%); }
+.eje-izq { left: -0.4rem; top: 50%; transform: translate(-100%, -50%); }
+.eje-der { right: -0.4rem; top: 50%; transform: translate(100%, -50%); }
+
+.mapa-cruz {
+  position: absolute;
+  background: rgba(198, 210, 207, 0.09);
+  pointer-events: none;
+}
+
+.mapa-cruz-h { left: 8%; right: 8%; top: 50%; height: 1px; }
+.mapa-cruz-v { top: 8%; bottom: 8%; left: 50%; width: 1px; }
+
+.mapa-punto {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow:
+    0 0 18px rgba(var(--acento-rgb), 0.6),
+    0 0 44px rgba(var(--acento-rgb), 0.25);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+}
+
+.mapa-punto.puesto {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Dónde estabas al empezar. En el mapa del final el punto nuevo solo
+   significa algo si se ve, al lado, de dónde saliste. */
+.mapa-fantasma {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 1px dashed rgba(198, 210, 207, 0.42);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.mapa-fantasma.puesto { opacity: 1; }
+
+.mapa-lectura {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
+  letter-spacing: 0.03em;
+  color: var(--niebla);
+  margin: 0;
+  min-height: 1.5em;
+  text-align: center;
+  text-shadow: 0 0 30px rgba(var(--acento-rgb), 0.2);
+  transition: color 0.6s ease;
+}
+
+.mapa-lectura.sin-punto {
+  font-family: var(--sans);
+  font-size: 0.66rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+  text-shadow: none;
+}
+
+/* Aparece recién cuando hay un punto: preguntar por el pensamiento antes de
+   saber cómo está la persona es preguntar en el vacío. */
+.mapa-rumia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.7s ease, max-height 0.7s ease;
+}
+
+.mapa-rumia.visible {
+  opacity: 1;
+  max-height: 8rem;
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------ propuesta */
+
+.propuesta-eco {
+  animation-delay: 0s !important;
+  opacity: 0.75;
+  margin: 0;
+}
+
+/* Lo propuesto va grande y solo: es lo único que hay que leer para decidir. */
+.propuesta-titulo {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(2.4rem, 5vw, 3.8rem);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: center;
+  margin: 0;
+  color: var(--niebla);
+  text-shadow: 0 0 46px rgba(var(--acento-rgb), 0.26);
+  animation: llegar 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.15s;
+}
+
+.propuesta-razon {
+  max-width: 44ch;
+  text-align: center;
+  font-size: 0.92rem;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+  color: var(--ceniza);
+  margin: 0;
+  animation: llegar 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.4s;
+}
+
+/* ------------------------------------------------ config (técnica/duración) */
+
+.grupo-config {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+/* Cinco grupos, la razón y las acciones no caben en 660 px de alto. Se hace
+   desplazable en vez de recortarse en silencio: html/body tienen
+   overflow:hidden, así que sin esto el botón de volver simplemente
+   desaparece por abajo sin barra que lo avise. */
+#paso-config {
+  max-height: 74vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.3rem 1.2rem;
+  gap: 1.3rem;
+}
+
+#paso-config::-webkit-scrollbar { width: 6px; }
+#paso-config::-webkit-scrollbar-track { background: transparent; }
+#paso-config::-webkit-scrollbar-thumb {
+  background: rgba(var(--acento-rgb), 0.22);
+  border-radius: 999px;
+}
+
+/* Los ajustes que aplican a toda la app, no sólo a respirar, van al final y
+   con una línea de por medio: mezclarlos hacía leer el silencio del PC como
+   si fuera parte de la técnica de respiración. */
+.grupo-global {
+  padding-top: 1.4rem;
+  border-top: 1px solid rgba(198, 210, 207, 0.08);
+  width: min(26rem, 70vw);
+}
+
+.grupo-etiqueta {
+  font-size: 0.62rem;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+}
+
+.chips {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.chip {
+  appearance: none;
+  background: rgba(198, 210, 207, 0.03);
+  border: 1px solid rgba(198, 210, 207, 0.14);
+  border-radius: 999px;
+  color: var(--niebla);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  padding: 0.55rem 1.3rem;
+  cursor: pointer;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease, color 0.4s ease;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  border-color: rgba(var(--acento-rgb), 0.5);
+  outline: none;
+}
+
+.chip.chip-activa {
+  border-color: rgba(var(--acento-rgb), 0.75);
+  box-shadow: 0 0 24px rgba(var(--acento-rgb), 0.14);
+  color: var(--acento);
+}
+
+.slider-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 240px;
+}
+
+/* barra visible: --pct (0..100) rellena de acento la parte silenciada */
+.slider-fila input[type='range'] {
+  --pct: 70%;
+  flex: 1;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(198, 210, 207, 0.16);
+  background: linear-gradient(
+    to right,
+    rgba(var(--acento-rgb), 0.85) 0%,
+    rgba(var(--acento-rgb), 0.85) var(--pct),
+    rgba(198, 210, 207, 0.12) var(--pct),
+    rgba(198, 210, 207, 0.12) 100%
+  );
+  box-shadow: 0 0 16px rgba(var(--acento-rgb), 0.1);
+  cursor: pointer;
+}
+
+.slider-fila input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow: 0 0 14px rgba(var(--acento-rgb), 0.7);
+  cursor: pointer;
+}
+
+.slider-fila input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: var(--acento);
+  box-shadow: 0 0 14px rgba(var(--acento-rgb), 0.7);
+  cursor: pointer;
+}
+
+#slider-silencio-valor {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--acento);
+  min-width: 3.5ch;
+  text-align: right;
+}
+
+.razon {
+  max-width: 46ch;
+  text-align: center;
+  font-size: 0.68rem !important;
+  letter-spacing: 0.06em !important;
+  text-transform: none !important;
+  line-height: 1.6;
+  min-height: 1.6em;
+  animation: none !important;
+}
+
+.acciones-config {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.opcion-primaria {
+  min-width: 240px;
+  padding: 1.1rem 2.8rem;
+  border-color: rgba(var(--acento-rgb), 0.35);
+}
+
+.opcion-primaria:hover,
+.opcion-primaria:focus-visible {
+  border-color: rgba(var(--acento-rgb), 0.75);
+}
+
+@keyframes llegar {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* ------------------------------------------------ sesión */
+
+#sesion { justify-content: flex-start; }
+
+#frase {
+  margin-top: 10vh;
+  max-width: 62ch;
+  min-height: 5.4em;
+  padding: 0 8vw;
+  text-align: center;
+  font-family: var(--serif);
+  font-weight: 300;
+  font-style: italic;
+  font-size: clamp(1.8rem, 3.1vw, 2.7rem);
+  line-height: 1.45;
+  color: var(--niebla);
+  text-shadow: 0 0 45px rgba(var(--acento-rgb), 0.16);
+  opacity: 0;
+  filter: blur(7px);
+  transform: translateY(6px);
+  transition:
+    opacity 2.6s ease,
+    filter 2.6s ease,
+    transform 2.6s ease,
+    letter-spacing 2.6s ease;
+  letter-spacing: 0.04em;
+}
+
+#frase.visible {
+  opacity: 0.94;
+  filter: blur(0);
+  transform: translateY(0);
+  letter-spacing: 0.01em;
+}
+
+/* Cue de respiración, bajo el orbe */
+#cue {
+  position: fixed;
+  left: 50%;
+  bottom: 12.5vh;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+#cue-texto {
+  font-size: 0.78rem;
+  letter-spacing: 0.6em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+  transition: color 1.4s ease, text-shadow 1.4s ease;
+}
+
+#cue-texto.encendido {
+  color: var(--acento);
+  text-shadow: 0 0 22px rgba(var(--acento-rgb), 0.45);
+}
+
+/* Línea de progreso de los 3 minutos */
+#progreso {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(198, 210, 207, 0.05);
+}
+
+#progreso-barra {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, transparent, var(--acento));
+  box-shadow: 0 0 12px rgba(var(--acento-rgb), 0.4);
+  opacity: 0.5;
+  transition: width 1s linear;
+}
+
+/* ------------------------------------------------ cierre */
+
+#cierre { gap: 1.3rem; }
+
+/* Marco Aurelio emerge de la penumbra por el borde derecho:
+   la figura ya trae el desvanecido horneado en su alfa (marcus-overlay.png),
+   así que aquí solo se posiciona fuera de eje y recortada por el borde. */
+#marcus-cierre {
+  position: absolute;
+  z-index: -1;
+  height: 92vh;
+  right: -25vh;
+  bottom: -5.5vh;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 4.5s ease;
+}
+
+#cierre.activa #marcus-cierre { opacity: 0.34; }
+
+#cierre.activa .cierre-linea {
+  animation: llegar 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+#cierre.activa .cierre-linea.tenue { animation-delay: 1.4s; }
+
+.cierre-linea {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 40px rgba(var(--acento-rgb), 0.2);
+}
+
+.cierre-linea.tenue {
+  font-size: clamp(1.1rem, 1.8vw, 1.55rem);
+  color: var(--ceniza);
+  font-style: italic;
+  text-shadow: none;
+}
+
+/* ------------------------------------------------ inicio */
+
+.inicio-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.4rem;
+}
+
+.inicio-stats {
+  display: flex;
+  align-items: center;
+  gap: 2.4rem;
+  animation: llegar 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* El mapa de acá es solo lectura: muestra cómo has estado llegando. */
+.mapa-historial {
+  width: 11rem;
+  cursor: default;
+}
+
+.stats-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 15rem;
+}
+
+.stats-numeros {
+  display: flex;
+  gap: 2.2rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.stat-num {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 2.4rem;
+  line-height: 1;
+  color: var(--niebla);
+}
+
+.stat-eti {
+  font-size: 0.56rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+}
+
+.stat-linea {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--ceniza);
+}
+
+.stat-linea b {
+  font-weight: 400;
+  color: var(--acento);
+}
+
+/* El único botón que importa en esta pantalla. */
+.opcion-hero {
+  min-width: 22rem;
+  padding: 1.4rem 3rem;
+  animation-delay: 0.35s;
+}
+
+.opcion-hero .opcion-nombre {
+  font-size: 1.45rem;
+}
+
+.accesos {
+  display: flex;
+  gap: 1.6rem;
+  animation: llegar 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.6s;
+}
+
+/* Puntos del historial en el mini mapa: el último más vivo que los viejos. */
+.punto-historial {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: rgba(var(--acento-rgb), 0.35);
+  pointer-events: none;
+}
+
+.punto-historial.ultimo {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  background: var(--acento);
+  box-shadow: 0 0 14px rgba(var(--acento-rgb), 0.6);
+}
+
+/* ------------------------------------------------ sonido */
+
+#sonido {
+  position: fixed;
+  bottom: 1.6rem;
+  right: 1.9rem;
+  z-index: 6;
+  appearance: none;
+  background: none;
+  border: none;
+  color: var(--ceniza);
+  opacity: 0.4;
+  cursor: pointer;
+  padding: 0.5rem;
+  transition: opacity 0.5s ease, color 0.5s ease;
+}
+
+#sonido:hover { opacity: 0.9; color: var(--niebla); }
+
+/* ------------------------------------------------ escritura (registro) */
+
+/* Excepción deliberada al `user-select: none` global de la línea 28:
+   escribir exige poder seleccionar, cortar y corregir. */
+.campo,
+.seleccionable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* El velo de .paso::before está dimensionado para un menú angosto; un campo
+   de 56ch se sale de la caída del gradiente y el resplandor del orbe lava los
+   bordes del texto. Por eso el panel trae su propio fondo. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+  max-height: 76vh;
+  /* html,body tienen overflow:hidden — sin esto el contenido largo se recorta
+     en silencio, sin barra que avise. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem 2vw;
+}
+
+.panel::-webkit-scrollbar { width: 6px; }
+.panel::-webkit-scrollbar-track { background: transparent; }
+.panel::-webkit-scrollbar-thumb {
+  background: rgba(var(--acento-rgb), 0.22);
+  border-radius: 999px;
+}
+
+.campo {
+  appearance: none;
+  width: min(56ch, 78vw);
+  min-height: 5.5rem;
+  /* El alto lo maneja JS al escribir: body tiene overflow:hidden y un handle
+     de resize no tendría hacia dónde crecer. */
+  resize: none;
+  padding: 1.1rem 1.3rem;
+  background: linear-gradient(
+    160deg,
+    rgba(12, 20, 32, 0.72),
+    rgba(12, 20, 32, 0.45)
+  );
+  border: 1px solid rgba(198, 210, 207, 0.13);
+  /* No 999px: una píldora de varias líneas no se lee como campo de texto. */
+  border-radius: 18px;
+  backdrop-filter: blur(10px);
+  color: var(--niebla);
+  /* Serif, igual que #frase: lo que escribe la persona recibe el mismo trato
+     tipográfico que las frases de Marco Aurelio. */
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 1.15rem;
+  line-height: 1.65;
+  letter-spacing: 0.02em;
+  caret-color: var(--acento);
+  cursor: text;
+  animation: llegar 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition: border-color 0.7s ease, box-shadow 0.7s ease;
+}
+
+/* Mismo halo que .opcion:hover — mismo lenguaje, distinta forma. */
+.campo:focus {
+  outline: none;
+  border-color: rgba(var(--acento-rgb), 0.5);
+  box-shadow:
+    0 0 55px rgba(var(--acento-rgb), 0.1),
+    inset 0 0 22px rgba(var(--acento-rgb), 0.04);
+}
+
+.campo::placeholder {
+  color: var(--ceniza);
+  font-style: italic;
+  opacity: 0.72;
+}
+
+.campo::selection {
+  background: rgba(var(--acento-rgb), 0.26);
+  color: var(--niebla);
+}
+
+.campo-corto {
+  min-height: 3.4rem;
+  font-size: 1.02rem;
+}
+
+/* Los mapas de "después" son más chicos que el de entrada: ahí la pantalla
+   ya viene con la pregunta y los botones encima. */
+/* Los de "después" comparten pantalla con la pregunta y los botones, así que
+   van más chicos todavía. */
+#mapa-registro-despues,
+#mapa-mov-despues,
+#mapa-cierre {
+  width: min(14rem, 30vh, 46vw);
+  margin: 1.4rem 0 1.7rem;
+}
+
+/* El mini mapa del inicio no lleva etiquetas de eje, así que no necesita el
+   margen que sí necesitan los otros. */
+.mapa-historial { margin: 0; }
+
+/* ------------------------------------------------ registro */
+
+.paso-r { display: none; }
+.paso-r.paso-activo { display: flex; }
+
+.pregunta {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+  letter-spacing: 0.03em;
+  text-align: center;
+  max-width: 32ch;
+  margin: 0;
+  text-shadow: 0 0 34px rgba(var(--acento-rgb), 0.18);
+}
+
+.pregunta-ayuda {
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ceniza);
+  margin: 0;
+  text-align: center;
+}
+
+/* Los chips de trampa llevan pista, así que necesitan más aire que un chip
+   de duración y no pueden ir en una sola fila. */
+.chips-trampas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  max-width: 52rem;
+}
+
+.chip-trampa {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  text-align: left;
+  padding: 0.7rem 1.1rem;
+  max-width: 16rem;
+  display: flex;
+}
+
+.chip-trampa .trampa-pista {
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  color: var(--ceniza);
+  text-transform: none;
+}
+
+.chip-trampa.chip-activa .trampa-pista { color: rgba(var(--acento-rgb), 0.75); }
+
+.acciones-paso {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+/* La ruta del archivo: seleccionable porque a veces uno la quiere copiar a
+   mano, y monoespaciada para poder leerla sin equivocarse. */
+.ruta-datos {
+  margin: 0;
+  max-width: 46ch;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.66rem;
+  line-height: 1.6;
+  color: var(--ceniza);
+  text-align: center;
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.enlace-tenue.peligro:hover,
+.enlace-tenue.peligro:focus-visible {
+  color: #e08a8a;
+}
+
+.nota-privacidad {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  color: var(--ceniza);
+  text-align: center;
+  max-width: 44ch;
+  line-height: 1.7;
+}
+
+/* La sugerencia se insinúa y no se impone: un punto al lado, no un chip ya
+   seleccionado. El default sigue siendo respirar. */
+.chip-sugerida::after {
+  content: ' ·';
+  color: var(--acento);
+}
+
+.chip-sugerida {
+  border-color: rgba(var(--acento-rgb), 0.34);
+}
+
+/* ------------------------------------------------ movimiento */
+
+.paso-m { display: none; }
+.paso-m.paso-activo { display: flex; }
+
+/* El número tiene que leerse de lejos: en el suelo, a mitad de una flexión,
+   la pantalla queda a un metro y en ángulo. */
+.objetivo-grande {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(5rem, 17vw, 11rem);
+  line-height: 1;
+  margin: 0;
+  color: var(--niebla);
+  text-shadow: 0 0 60px rgba(var(--acento-rgb), 0.3);
+}
+
+.mov-reloj {
+  font-family: var(--sans);
+  font-size: 1.6rem;
+  letter-spacing: 0.16em;
+  color: var(--ceniza);
+  margin: 0;
+  transition: color 0.6s ease, text-shadow 0.6s ease;
+}
+
+.mov-reloj.cumplido {
+  color: var(--acento);
+  text-shadow: 0 0 22px rgba(var(--acento-rgb), 0.45);
+}
+
+/* En modo escritura el cartel "mantén Esc para salir" sería mentira: Esc pasa
+   a significar "soltar el campo". Ver la guardia en app.js. */
+
+/* ------------------------------------------------ accesibilidad */
+
+@media (prefers-reduced-motion: reduce) {
+  .pantalla { transition-duration: 0.2s; }
+  #frase { transition-duration: 0.5s; }
+  #grano { animation: none; }
+  .opcion, .susurro, #cierre.activa .cierre-linea { animation: none; opacity: 1; }
+  .campo { animation: none; }
+}

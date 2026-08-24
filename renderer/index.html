@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src file: data: https://fonts.gstatic.com; img-src 'self' file: data:; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Ancla</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Instrument+Sans:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Cielo: canvas (aurora, estrellas, motas, orbe) -->
+  <canvas id="cielo"></canvas>
+
+  <!-- Atmósfera: viñeta + grano fílmico -->
+  <div id="vineta"></div>
+  <div id="grano"></div>
+
+  <!-- Barra propia: sin marco de Windows, que rompería la paleta -->
+  <header id="barra">
+    <span id="barra-titulo">ancla</span>
+    <div id="barra-botones">
+      <button id="ir-ajustes-app" title="Ajustes" aria-label="Ajustes">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <circle cx="6" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.2" />
+          <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor"
+                  stroke-width="1.2" stroke-dasharray="1.6 1.7" />
+        </svg>
+      </button>
+      <button id="btn-modo-widget" title="Pasar al widget flotante" aria-label="Modo widget">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="9" height="9" rx="2"
+                fill="none" stroke="currentColor" stroke-width="1.2" />
+          <circle cx="6" cy="6" r="2" fill="currentColor" />
+        </svg>
+      </button>
+      <button id="btn-minimizar" title="Minimizar" aria-label="Minimizar">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <line x1="1.5" y1="6" x2="10.5" y2="6" stroke="currentColor" stroke-width="1.2" />
+        </svg>
+      </button>
+      <button id="btn-cerrar" title="Cerrar · sigue en la bandeja" aria-label="Cerrar">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.2" />
+          <line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.2" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Etapa 0: la casa. Lo primero que se ve es cómo has estado, y encima
+       de todo el único botón que importa. -->
+  <section id="inicio" class="pantalla activa">
+    <div class="inicio-panel">
+      <div class="inicio-stats">
+        <div class="mapa-animo mapa-historial" id="mapa-historial"
+             aria-label="Cómo has estado llegando últimamente"></div>
+
+        <div class="stats-texto">
+          <div class="stats-numeros">
+            <div class="stat">
+              <span class="stat-num" id="stat-total">0</span>
+              <span class="stat-eti">registros</span>
+            </div>
+            <div class="stat">
+              <span class="stat-num" id="stat-semana">0</span>
+              <span class="stat-eti">esta semana</span>
+            </div>
+          </div>
+          <p class="stat-linea" id="stat-sirve"></p>
+          <p class="stat-linea" id="stat-trampa"></p>
+        </div>
+      </div>
+
+      <button id="btn-como-estas" class="opcion opcion-primaria opcion-hero">
+        <span class="opcion-nombre">¿Cómo te sientes ahora?</span>
+      </button>
+
+      <!-- Solo herramientas: "ajustes" no es una acción de esta fila y se
+           mudó a la barra, que es donde vive lo que afecta a toda la app. -->
+      <div class="accesos">
+        <button class="enlace-tenue" data-directo="respirar">respirar</button>
+        <button class="enlace-tenue" data-directo="registro">escribir</button>
+        <button class="enlace-tenue" data-directo="movimiento">moverme</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ajustes: aspecto y datos -->
+  <section id="ajustes" class="pantalla">
+    <div class="panel">
+      <p class="susurro">Ajustes</p>
+
+      <div class="grupo-config">
+        <span class="grupo-etiqueta">aspecto</span>
+        <div class="chips" id="chips-tema">
+          <button class="chip" data-tema="noche">Noche</button>
+          <button class="chip" data-tema="carbon">Carbón</button>
+          <button class="chip" data-tema="bosque">Bosque</button>
+          <button class="chip" data-tema="brasa">Brasa</button>
+        </div>
+      </div>
+
+      <div class="grupo-config">
+        <span class="grupo-etiqueta">tus datos</span>
+        <p class="nota-privacidad">
+          Todo se guarda en texto plano, en este computador. No se sube a
+          ninguna parte.
+        </p>
+        <p class="ruta-datos seleccionable" id="ruta-datos">—</p>
+        <div class="acciones-paso">
+          <button class="enlace-tenue" id="copiar-ruta">copiar ruta</button>
+          <button class="enlace-tenue peligro" id="borrar-todo">borrar todo mi historial</button>
+        </div>
+      </div>
+
+      <button class="opcion opcion-primaria" id="volver-inicio">
+        <span class="opcion-nombre">Volver</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Etapa 1: elegir de qué te anclas -->
+  <section id="selector" class="pantalla">
+
+    <!-- Paso A: dónde estás.
+         Dos ejes en vez de una lista: sentirse mal y acelerado no es lo
+         mismo que sentirse mal y apagado, y piden cosas opuestas. Qué tan
+         lejos del centro esté el punto gradúa lo que se propone. -->
+    <div id="paso-animo" class="paso paso-activo">
+      <p class="susurro">¿Cómo estás?</p>
+
+      <!-- El contenido lo monta montarMapa(): los tres mapas de la app tienen
+           que ser idénticos, y duplicar el markup es cómo dejan de serlo. -->
+      <div class="mapa-animo" id="mapa-animo" role="application"
+           aria-label="Mapa de ánimo: horizontal de mal a bien, vertical de apagado a acelerado"></div>
+
+      <p class="mapa-lectura sin-punto" id="mapa-lectura">toca el punto donde estés</p>
+
+      <!-- Rumiar no es un sentimiento sino algo que hace la cabeza: se puede
+           estar agitado con un pensamiento fijo o sin ninguno, y piden cosas
+           distintas. Aparece recién cuando ya hay un punto puesto. -->
+      <div class="mapa-rumia" id="mapa-rumia">
+        <p class="pregunta-ayuda">¿hay un pensamiento específico dando vueltas?</p>
+        <div class="chips">
+          <button class="chip" data-rumia="si">Sí, uno concreto</button>
+          <button class="chip" data-rumia="no">No, es una sensación</button>
+        </div>
+      </div>
+
+      <button id="ir-config" class="enlace-tenue">prefiero elegirlo yo</button>
+    </div>
+
+    <!-- Paso B: la propuesta. Una sola cosa, con su razón. Los ajustes
+         quedan detrás de "otra cosa": el 90% de las veces esto sirve tal cual. -->
+    <div id="paso-propuesta" class="paso">
+      <p class="susurro tenue propuesta-eco" id="propuesta-eco"></p>
+      <p class="propuesta-titulo" id="propuesta-titulo"></p>
+      <p class="propuesta-razon" id="propuesta-razon"></p>
+
+      <div class="acciones-config">
+        <button id="btn-vamos" class="opcion opcion-primaria">
+          <span class="opcion-nombre">Vamos</span>
+        </button>
+        <div class="acciones-paso">
+          <button id="ir-ajustes" class="enlace-tenue">otra cosa</button>
+          <button id="volver-animo-prop" class="enlace-tenue">volver</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paso C: los ajustes. Ya no es la puerta de entrada — se llega acá
+         solo pidiéndolo, desde "otra cosa" o "prefiero elegirlo yo". -->
+    <div id="paso-config" class="paso">
+      <p class="susurro">¿Qué prefieres?</p>
+
+      <div class="grupo-config">
+        <span class="grupo-etiqueta">qué hacemos</span>
+        <div class="chips" id="chips-herramienta">
+          <button class="chip" data-herramienta="respirar">respirar</button>
+          <button class="chip" data-herramienta="registro">registro exprés</button>
+          <button class="chip" data-herramienta="movimiento">moverme</button>
+        </div>
+      </div>
+
+      <div class="grupo-config grupo-respirar">
+        <span class="grupo-etiqueta">técnica</span>
+        <div class="chips" id="chips-tecnica">
+          <button class="chip" data-tecnica="4-4-4">4 · 4 · 4</button>
+          <button class="chip" data-tecnica="4-4-6">4 · 4 · 6</button>
+        </div>
+      </div>
+
+      <div class="grupo-config grupo-respirar">
+        <span class="grupo-etiqueta">duración</span>
+        <div class="chips" id="chips-duracion">
+          <button class="chip" data-duracion="60">1 min</button>
+          <button class="chip" data-duracion="180">3 min</button>
+          <button class="chip" data-duracion="300">5 min</button>
+        </div>
+      </div>
+
+      <div class="grupo-config grupo-respirar">
+        <span class="grupo-etiqueta">frases</span>
+        <div class="chips" id="chips-frases">
+          <button class="chip" data-frases="si">con frases</button>
+          <button class="chip" data-frases="no">solo respirar</button>
+        </div>
+      </div>
+
+      <!-- Separado porque no es un ajuste de la respiración: aplica a
+           cualquier herramienta, y por eso va al final y con línea de por
+           medio en vez de mezclado con técnica y duración. -->
+      <div class="grupo-config grupo-global">
+        <!-- En 0 por defecto: la app se usa mientras pasa otra cosa, y bajarle
+             el volumen al juego justo cuando puede caer la partida es
+             exactamente lo que no debe hacer. -->
+        <span class="grupo-etiqueta">silenciar el resto del pc</span>
+        <div class="slider-fila">
+          <input type="range" id="slider-silencio" min="0" max="100" value="0" step="5" />
+          <span id="slider-silencio-valor">0%</span>
+        </div>
+      </div>
+
+      <p id="config-razon" class="susurro tenue razon"></p>
+
+      <div class="acciones-config">
+        <button id="btn-comenzar" class="opcion opcion-primaria">
+          <span class="opcion-nombre">Comenzar</span>
+        </button>
+        <button id="volver-animo" class="enlace-tenue">volver</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Etapa 2: la sesión -->
+  <section id="sesion" class="pantalla">
+    <div id="frase" aria-live="polite"></div>
+    <div id="cue">
+      <span id="cue-texto"></span>
+    </div>
+    <div id="progreso"><div id="progreso-barra"></div></div>
+  </section>
+
+  <!-- Etapa 3: cierre. Se cierra con el mismo mapa que las otras dos
+       herramientas: sin medir el después, respirar no aparecería nunca en
+       las estadísticas y no habría con qué compararlo. -->
+  <section id="cierre" class="pantalla">
+    <img id="marcus-cierre" src="../assets/marcus-overlay.png" alt="" />
+    <p class="cierre-linea">Listo.</p>
+    <div class="mapa-animo" id="mapa-cierre"></div>
+    <p class="mapa-lectura sin-punto" id="lectura-cierre">toca dónde estás ahora</p>
+    <button id="btn-guardar-sesion" class="opcion opcion-primaria">
+      <span class="opcion-nombre">Guardar y volver</span>
+    </button>
+  </section>
+
+  <!-- Registro exprés: examinar un pensamiento en cinco pasos -->
+  <section id="registro" class="pantalla">
+
+    <!-- R1: qué pasó y qué te estás diciendo -->
+    <div id="paso-r1" class="paso-r panel paso-activo">
+      <p class="pregunta">¿Qué está pasando?</p>
+      <textarea id="campo-situacion" class="campo campo-corto" spellcheck="false"
+        placeholder="La situación, en una línea. Solo los hechos."></textarea>
+
+      <p class="pregunta">¿Y qué te estás diciendo?</p>
+      <textarea id="campo-pensamiento" class="campo" spellcheck="false"
+        placeholder="El pensamiento tal cual suena en tu cabeza, sin arreglarlo."></textarea>
+
+      <div class="acciones-paso">
+        <button class="opcion opcion-primaria" data-avanzar="paso-r2">
+          <span class="opcion-nombre">Seguir</span>
+        </button>
+        <button class="enlace-tenue" data-salir-registro>salir</button>
+      </div>
+    </div>
+
+    <!-- R2: evidencia -->
+    <div id="paso-r2" class="paso-r panel">
+      <p class="pregunta">¿Qué evidencia real tienes de que eso va a pasar?</p>
+      <p class="pregunta-ayuda">hechos, no miedos</p>
+      <textarea id="campo-evidencia" class="campo" spellcheck="false"
+        placeholder="Lo que ha pasado de verdad, antes. A favor y en contra."></textarea>
+
+      <div class="acciones-paso">
+        <button class="opcion opcion-primaria" data-avanzar="paso-r3">
+          <span class="opcion-nombre">Seguir</span>
+        </button>
+        <button class="enlace-tenue" data-avanzar="paso-r3">saltar</button>
+        <button class="enlace-tenue" data-retroceder="paso-r1">volver</button>
+      </div>
+    </div>
+
+    <!-- R3: trampa mental (sin teclado, a propósito: respiro a mitad del flujo) -->
+    <div id="paso-r3" class="paso-r panel">
+      <p class="pregunta">¿Estás cayendo en alguna trampa?</p>
+      <p class="pregunta-ayuda">las que reconozcas · ninguna también vale</p>
+      <div class="chips chips-trampas" id="chips-trampas"></div>
+
+      <div class="acciones-paso">
+        <button class="opcion opcion-primaria" data-avanzar="paso-r4">
+          <span class="opcion-nombre">Seguir</span>
+        </button>
+        <button class="enlace-tenue" data-retroceder="paso-r2">volver</button>
+      </div>
+    </div>
+
+    <!-- R4: la perspectiva del amigo -->
+    <div id="paso-r4" class="paso-r panel">
+      <p class="pregunta">¿Qué le dirías a un amigo que pensara exactamente esto?</p>
+      <p class="pregunta-ayuda">con las palabras que usarías con él</p>
+      <textarea id="campo-amigo" class="campo" spellcheck="false"
+        placeholder="Escríbelo como se lo dirías a él, no como te lo dices a ti."></textarea>
+
+      <div class="acciones-paso">
+        <button class="opcion opcion-primaria" data-avanzar="paso-r5">
+          <span class="opcion-nombre">Seguir</span>
+        </button>
+        <button class="enlace-tenue" data-avanzar="paso-r5">saltar</button>
+        <button class="enlace-tenue" data-retroceder="paso-r3">volver</button>
+      </div>
+    </div>
+
+    <!-- R5: volver a ubicarse en el mismo mapa del principio. El único paso
+         no saltable: es lo que hace terapéutico al registro y lo único que
+         permite comparar un registro con otro. -->
+    <div id="paso-r5" class="paso-r panel">
+      <p class="pregunta">¿Y ahora?</p>
+      <div class="mapa-animo" id="mapa-registro-despues"></div>
+      <p class="mapa-lectura sin-punto" id="lectura-registro-despues">toca dónde estás ahora</p>
+
+      <div class="acciones-paso">
+        <button id="btn-guardar-registro" class="opcion opcion-primaria">
+          <span class="opcion-nombre">Guardar y cerrar</span>
+        </button>
+        <button class="enlace-tenue" data-retroceder="paso-r4">volver</button>
+      </div>
+
+      <p class="nota-privacidad">
+        Se guarda en texto plano, en este computador. No se sube a ninguna parte.
+      </p>
+    </div>
+  </section>
+
+  <!-- Movimiento: descargar la tensión por el cuerpo -->
+  <section id="movimiento" class="pantalla">
+
+    <!-- M1: haciéndolo. El ejercicio ya lo decidió la propuesta — volver a
+         preguntarlo acá sería preguntar dos veces lo mismo. Nada que tocar:
+         no se puede operar una pantalla a mitad de una flexión. -->
+    <div id="paso-m1" class="paso-m panel paso-activo">
+      <p class="objetivo-grande" id="mov-objetivo"></p>
+      <p class="pregunta-ayuda" id="mov-nota"></p>
+      <p class="mov-reloj" id="mov-reloj">0:00</p>
+
+      <div class="acciones-paso">
+        <button id="btn-listo-mov" class="opcion opcion-primaria">
+          <span class="opcion-nombre">Listo</span>
+        </button>
+        <button id="cambiar-mov" class="enlace-tenue">otro ejercicio</button>
+        <button class="enlace-tenue" data-salir-movimiento>salir</button>
+      </div>
+    </div>
+
+    <!-- M2: volver a ubicarse en el mismo mapa del principio.
+         Con la advertencia de que el pulso alto no es lo que se mide: si no,
+         el eje de activación queda inflado por el ejercicio en vez de decir
+         algo sobre el ánimo. -->
+    <div id="paso-m2" class="paso-m panel">
+      <p class="pregunta">¿Y ahora?</p>
+      <p class="pregunta-ayuda">el cuerpo va a estar acelerado por el ejercicio · marca cómo te <em>sientes</em>, no cómo late el pecho</p>
+      <div class="mapa-animo" id="mapa-mov-despues"></div>
+      <p class="mapa-lectura sin-punto" id="lectura-mov-despues">toca dónde estás ahora</p>
+
+      <div class="acciones-paso">
+        <button id="btn-guardar-mov" class="opcion opcion-primaria">
+          <span class="opcion-nombre">Guardar y cerrar</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sonido -->
+  <button id="sonido" title="Sonido" aria-label="Silenciar sonido">
+    <svg id="sonido-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      <path d="M16 9a4 4 0 0 1 0 6" />
+    </svg>
+    <svg id="sonido-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="display:none">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      <line x1="16" y1="9" x2="21" y2="15" />
+      <line x1="21" y1="9" x2="16" y2="15" />
+    </svg>
+  </button>
+
+  <!-- Datos antes de app.js; flujos después, porque usan sus globales. -->
+  <script src="frases.js"></script>
+  <script src="trampas.js"></script>
+  <script src="movimientos.js"></script>
+  <script src="armonia.js"></script>
+  <script src="app.js"></script>
+  <script src="registro.js"></script>
+  <script src="movimiento.js"></script>
+</body>
+</html>
